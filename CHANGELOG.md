@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.4.0](https://github.com/roquerodrigo/ttlock-ble/compare/v0.3.7...v0.4.0) (2026-12-14)
+
+The cloud client moves to httpx2 and raises CloudConnectionError on connection failures, and all lock CLI commands now print errors as one line.
+
+### Breaking changes
+
+- TTLockCloud and TTLockCloud.for_app now take an httpx2.AsyncClient, and the package depends on httpx2 instead of httpx; pass an httpx2 client if you supply your own. ([#143](https://github.com/roquerodrigo/ttlock-ble/pull/143))
+- Cloud requests that fail before a response arrives now raise CloudConnectionError, a CloudError, instead of httpx.HTTPError; update any code that catches the old exception. ([#143](https://github.com/roquerodrigo/ttlock-ble/pull/143))
+
+### Bug fixes
+
+- Every CLI command that talks to a lock now prints library errors as a single error line and exits with status 1, instead of showing a traceback. ([#135](https://github.com/roquerodrigo/ttlock-ble/pull/135))
+
 ## [0.3.7](https://github.com/roquerodrigo/ttlock-ble/compare/v0.3.6...v0.3.7) (2026-11-26)
 
 ### Bug fixes
