@@ -15,7 +15,7 @@ import logging
 import time
 from typing import TYPE_CHECKING, Self, cast
 
-import httpx
+import httpx2
 
 from ._cloud_helpers import (
     CODE_CHANNEL_DEFAULT,
@@ -24,7 +24,7 @@ from ._cloud_helpers import (
     md5_hex,
     sign_request,
 )
-from .exceptions import CloudError
+from .exceptions import CloudConnectionError, CloudError
 from .models import CloudCredentials, VirtualKey
 from .models.cloud_app import DLOCK_XP
 
@@ -37,7 +37,7 @@ log: logging.Logger = logging.getLogger("ttlock_ble.cloud")
 
 
 class TTLockCloud:
-    """Async TTLock cloud client backed by `httpx.AsyncClient`.
+    """Async TTLock cloud client backed by `httpx2.AsyncClient`.
 
     Use it from inside an asyncio event loop (Home Assistant integrations,
     FastAPI services, scripts wrapped in `asyncio.run`). The wire protocol
@@ -55,13 +55,13 @@ class TTLockCloud:
         platform: str = DLOCK_XP.platform,
         language: str = "en",
         timeout: float = 35.0,
-        client: httpx.AsyncClient | None = None,
+        client: httpx2.AsyncClient | None = None,
         follows_regional_endpoint: bool = True,
     ) -> None:
         """Configure the client.
 
         If `client` is provided, the caller owns its lifecycle; otherwise
-        a private `httpx.AsyncClient` is created and closed on `aclose()`.
+        a private `httpx2.AsyncClient` is created and closed on `aclose()`.
         """
         self.app_id = app_id
         self.app_secret = app_secret
@@ -75,7 +75,7 @@ class TTLockCloud:
         self.site_id: int = 0
         self.country_id: int = 0
         self._owns_client = client is None
-        self._client = client or httpx.AsyncClient(timeout=timeout)
+        self._client = client or httpx2.AsyncClient(timeout=timeout)
         self._uniqueid: str | None = None
 
     @classmethod
@@ -85,7 +85,7 @@ class TTLockCloud:
         *,
         language: str = "en",
         timeout: float = 35.0,
-        client: httpx.AsyncClient | None = None,
+        client: httpx2.AsyncClient | None = None,
     ) -> Self:
         """Build a client that signs in as `app`, e.g. one of `CLOUD_APPS`."""
         return cls(
@@ -118,7 +118,7 @@ class TTLockCloud:
         return self
 
     async def __aexit__(self, *_exc: object) -> None:
-        """Close the underlying httpx.AsyncClient if we created it."""
+        """Close the underlying httpx2.AsyncClient if we created it."""
         await self.aclose()
 
     async def aclose(self) -> None:
@@ -284,7 +284,12 @@ class TTLockCloud:
             "operatorUid": str(self.creds.uid) if self.creds else "",
         }
         url = self.base_url + full_path
-        resp = await self._client.post(url, data=params_full, headers=headers)
+        try:
+            resp = await self._client.post(url, data=params_full, headers=headers)
+        except httpx2.HTTPError as exc:
+            raise CloudConnectionError(
+                {"message": f"Failed to reach the TTLock cloud: {exc}"}
+            ) from exc
         if resp.status_code >= 400:
             try:
                 err_body: dict[str, object] = resp.json()

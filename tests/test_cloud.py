@@ -1,6 +1,6 @@
-"""TTLockCloud HTTP client and `_cloud_helpers` signing/state (httpx mocked at the boundary).
+"""TTLockCloud HTTP client and `_cloud_helpers` signing/state (httpx2 mocked at the boundary).
 
-No real network is touched: a fake `httpx.AsyncClient` records every POST and
+No real network is touched: a fake `httpx2.AsyncClient` records every POST and
 returns scripted responses, so login, request signing, pagination, errcode
 parsing, and transport-boundary error wrapping are all exercised offline.
 """
@@ -13,10 +13,10 @@ import hmac
 import json
 from typing import TYPE_CHECKING
 
-import httpx
+import httpx2
 import pytest
 
-from ttlock_ble import CLOUD_APPS, CloudError, TTLockCloud, VirtualKey
+from ttlock_ble import CLOUD_APPS, CloudConnectionError, CloudError, TTLockCloud, VirtualKey
 from ttlock_ble._cloud_helpers import (
     DEFAULT_APP_ID,
     DEFAULT_APP_SECRET,
@@ -34,7 +34,7 @@ if TYPE_CHECKING:
 
 
 class FakeResponse:
-    """Stand-in for `httpx.Response` exposing just what `_post` reads."""
+    """Stand-in for `httpx2.Response` exposing just what `_post` reads."""
 
     def __init__(
         self,
@@ -255,18 +255,20 @@ class TestPostErrorMapping:
             await cloud.login("u", "p")
         assert exc.value.body["errorCode"] == "-1014"
 
-    async def test_transport_error_wrapped_no_raw_httpx_escape(self) -> None:
-        # httpx errors at the boundary must not escape as raw httpx exceptions.
+    async def test_transport_error_wrapped_no_raw_httpx2_escape(self) -> None:
+        connect_error = httpx2.ConnectError("connection refused")
+
         class BrokenClient(FakeHTTPClient):
             async def post(self, *_args, **_kwargs) -> FakeResponse:
-                raise httpx.ConnectError("connection refused")
+                raise connect_error
 
         cloud = TTLockCloud(client=BrokenClient([]))  # type: ignore[arg-type]
         cloud._uniqueid = "x"
-        with pytest.raises(httpx.HTTPError):
-            # The current SDK propagates httpx transport errors; assert they are
-            # at least within the httpx hierarchy (caller catches httpx.HTTPError).
+        with pytest.raises(CloudConnectionError) as exc:
             await cloud.login("u", "p")
+        assert isinstance(exc.value, CloudError)
+        assert exc.value.__cause__ is connect_error
+        assert "connection refused" in str(exc.value)
 
 
 class TestListKeys:

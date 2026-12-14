@@ -5,6 +5,7 @@ from __future__ import annotations
 from .card_already_enrolled import CardAlreadyEnrolledError
 from .card_presented_late import CardPresentedLateError
 from .cloud import CloudError
+from .cloud_connection import CloudConnectionError
 from .credential_already_exists import CredentialAlreadyExistsError
 from .credential_not_found import CredentialNotFoundError
 from .enrollment_timeout import EnrollmentTimeoutError
@@ -20,6 +21,7 @@ from .unsupported_feature import UnsupportedFeatureError
 __all__ = [
     "CardAlreadyEnrolledError",
     "CardPresentedLateError",
+    "CloudConnectionError",
     "CloudError",
     "CredentialAlreadyExistsError",
     "CredentialNotFoundError",
