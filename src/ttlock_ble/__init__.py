@@ -40,6 +40,7 @@ Public API:
     FingerprintEnrolledLateError — a finger completed enrollment after the timeout and was removed
     CardAlreadyEnrolledError — the card was already on the lock (enroll restored it, add refused)
     CloudError        — raised by `TTLockCloud` on a non-success HTTP response
+    CloudConnectionError — a `CloudError` raised when the cloud cannot be reached
 
 IntEnums:
     AutoLockOperate, CardEnrollmentStep, CredentialType, FingerprintEnrollmentStep,
@@ -75,6 +76,7 @@ from .credentials import (
 from .exceptions import (
     CardAlreadyEnrolledError,
     CardPresentedLateError,
+    CloudConnectionError,
     CloudError,
     CredentialAlreadyExistsError,
     CredentialNotFoundError,
@@ -126,6 +128,7 @@ __all__ = [
     "CardManager",
     "CardPresentedLateError",
     "CloudApp",
+    "CloudConnectionError",
     "CloudError",
     "Credential",
     "CredentialAlreadyExistsError",

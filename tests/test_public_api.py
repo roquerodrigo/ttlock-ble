@@ -24,6 +24,7 @@ EXPECTED_EXPORTS = frozenset(
         "CardPresentedLateError",
         "CLOUD_APPS",
         "CloudApp",
+        "CloudConnectionError",
         "CloudError",
         "Credential",
         "CredentialAlreadyExistsError",

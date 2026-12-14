@@ -139,7 +139,7 @@ The SDK ships a `py.typed` marker so downstream consumers get type info.
   grep-able.
 - Custom exceptions form a hierarchy: `TTLockError` (BLE / protocol failures)
   and `CloudError` (HTTP / signature / verification failures) are the public
-  errors. Wrap raw `bleak`, `httpx`, `OSError` errors at the transport
+  errors. Wrap raw `bleak`, `httpx2`, `OSError` errors at the transport
   boundary so callers only catch this hierarchy.
 - Pre-validate inputs before opening a connection so user-facing errors point
   at the bad input, not a downstream traceback.
