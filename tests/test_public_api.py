@@ -43,6 +43,7 @@ EXPECTED_EXPORTS = frozenset(
         "KeyboardPwdType",
         "LinkLostError",
         "LockAdvertisement",
+        "LockCommandResult",
         "LockErrorCode",
         "LockFeature",
         "LockRejectedError",
