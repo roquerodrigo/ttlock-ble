@@ -516,7 +516,7 @@ class TTLockClient:
                     self._frame(cmd.CMD_GET_OPERATE_LOG, cmd.payload_operate_log_request(next_seq))
                 )
                 plain = self._decrypt_response(resp, "operate_log")
-                log.debug("operate_log response plaintext: %s", plain.hex())
+                log.debug("operate_log response: length=%d", len(plain))
                 try:
                     page, last_seq = cmd.parse_operate_log_response(plain)
                 except ValueError as error:

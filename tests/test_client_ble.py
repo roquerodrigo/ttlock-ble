@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import asyncio
 import datetime as dt
+import logging
 from typing import TYPE_CHECKING
 from unittest.mock import AsyncMock, MagicMock
 
@@ -392,6 +393,39 @@ class TestCommands:
         assert result.record_id == 5678
         assert result.lock_time is not None
         assert result.lock_time.isoformat() == "2026-12-15T10:30:45"
+
+    @pytest.mark.parametrize(
+        ("action", "opcode"), [("unlock", cmd.CMD_UNLOCK), ("lock", cmd.CMD_LOCK)]
+    )
+    @pytest.mark.parametrize(
+        "reply_shape", ["status_only", "battery_only", "truncated", "extended"]
+    )
+    async def test_control_reply_shapes_keep_identity_optional(
+        self, patched_connect, action, opcode, reply_shape
+    ) -> None:
+        client, fake, key = await self._connected(patched_connect)
+        payload = bytes([80]) + (1234).to_bytes(4, "big") + (5678).to_bytes(4, "big")
+        payload += bytes([26, 12, 15, 10, 30, 45])
+        if reply_shape == "status_only":
+            payload = b""
+        elif reply_shape == "battery_only":
+            payload = payload[:1]
+        elif reply_shape == "truncated":
+            payload = payload[:14]
+        fake.reply_for_next = [
+            _resp_frame(key, cmd.CMD_CHECK_USER_TIME, _check_user_time_plain()),
+            _resp_frame(key, opcode, _status_plain(opcode) + payload),
+        ]
+        result = await getattr(client, action)()
+        if reply_shape == "extended":
+            assert result.uid == 1234
+            assert result.record_id == 5678
+            assert result.lock_time is not None
+            assert result.lock_time.isoformat() == "2026-12-15T10:30:45"
+        else:
+            assert result.uid is None
+            assert result.record_id is None
+            assert result.lock_time is None
 
     async def test_unlock_success(self, patched_connect) -> None:
         client, fake, key = await self._connected(patched_connect)
@@ -1847,6 +1881,30 @@ class TestGetLockTimeError:
 
 
 class TestGetOperationLog:
+    async def test_keypad_log_debug_output_omits_pin_plaintext_and_hex(
+        self, patched_connect, caplog
+    ) -> None:
+        caplog.set_level(logging.DEBUG, logger="ttlock_ble")
+        pin = b"86753091"
+        key = make_virtual_key()
+        client = TTLockClient(key, device=MagicMock(), keep_alive_after_command=0)
+        fake = FakeBleakClient(key)
+        patched_connect(fake)
+        await client.connect()
+        record = bytes([4, 26, 12, 15, 10, 30, 0, 80, len(pin)]) + pin
+        plain = bytes([cmd.CMD_GET_OPERATE_LOG, 1])
+        plain += (len(record) + 5).to_bytes(2, "big") + (2).to_bytes(2, "big")
+        plain += bytes([len(record)]) + record
+        fake.reply_for_next = [
+            _resp_frame(key, cmd.CMD_GET_OPERATE_LOG, plain),
+            _resp_frame(key, cmd.CMD_GET_OPERATE_LOG, bytes([cmd.CMD_GET_OPERATE_LOG, 1, 0, 0])),
+        ]
+        records = await client.get_operation_log()
+        assert len(records) == 1
+        assert records[0].password == pin.decode()
+        assert pin.decode() not in caplog.text
+        assert pin.hex() not in caplog.text
+
     async def test_empty_first_page_returns_nothing(self, patched_connect) -> None:
         key = make_virtual_key()
         client = TTLockClient(key, device=MagicMock(), keep_alive_after_command=0)
