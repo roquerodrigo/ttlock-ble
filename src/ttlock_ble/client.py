@@ -37,6 +37,7 @@ from .models import (
     DeviceInfo,
     DeviceProperties,
     FingerprintEntry,
+    LockCommandResult,
     LockEvent,
     LockSound,
     LogEntry,
@@ -199,7 +200,7 @@ class TTLockClient:
         await self._keep_alive.stop()
         await self._transport.disconnect()
 
-    async def unlock(self) -> None:
+    async def unlock(self) -> LockCommandResult:
         """Unlock the door (status=SUCCESS or raises).
 
         Starts the keep-alive window so push events from the lock flow to
@@ -207,15 +208,17 @@ class TTLockClient:
         """
         async with self._command_lock:
             ps = await self._check_user_time()
-            await self._control_lock(cmd.CMD_UNLOCK, ps, "unlock")
+            result = await self._control_lock(cmd.CMD_UNLOCK, ps, "unlock")
         self._keep_alive.restart()
+        return result
 
-    async def lock(self) -> None:
+    async def lock(self) -> LockCommandResult:
         """Re-lock the door (keep-alive applies, same as `unlock`)."""
         async with self._command_lock:
             ps = await self._check_user_time()
-            await self._control_lock(cmd.CMD_LOCK, ps, "lock")
+            result = await self._control_lock(cmd.CMD_LOCK, ps, "lock")
         self._keep_alive.restart()
+        return result
 
     async def calibrate_time(self, local_time: dt.datetime) -> None:
         """Push a wall-clock time to the lock's RTC, in the lock's local time.
@@ -513,7 +516,7 @@ class TTLockClient:
                     self._frame(cmd.CMD_GET_OPERATE_LOG, cmd.payload_operate_log_request(next_seq))
                 )
                 plain = self._decrypt_response(resp, "operate_log")
-                log.debug("operate_log response plaintext: %s", plain.hex())
+                log.debug("operate_log response: length=%d", len(plain))
                 try:
                     page, last_seq = cmd.parse_operate_log_response(plain)
                 except ValueError as error:
@@ -1058,12 +1061,14 @@ class TTLockClient:
         await self._admin_handshake()
         await self._credential_command(cmd.CMD_MANAGE_KEYBOARD_PASSWORD, payload, label)
 
-    async def _control_lock(self, opcode: int, ps: int, label: str) -> None:
+    async def _control_lock(self, opcode: int, ps: int, label: str) -> LockCommandResult:
         resp = await self._transport.exchange(
             self._frame(opcode, cmd.payload_unlock(ps, self.key.unlockKey))
         )
         plain = self._decrypt_response(resp, label)
         self._require_success(plain, label)
+        _echo, _status, data = self._parse_response_envelope(plain, label)
+        return LockCommandResult.from_payload(data)
 
     def _require_success(self, plain: bytes, label: str) -> None:
         """Log the envelope and raise unless the lock reported success."""
