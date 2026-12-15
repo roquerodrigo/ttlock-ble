@@ -293,3 +293,13 @@ This SDK is built and maintained on personal time, on hardware bought for the pu
 ## License
 
 MIT — see [`LICENSE`](./LICENSE).
+
+
+### Bolt command acknowledgements
+
+`await client.unlock()` and `await client.lock()` return a `LockCommandResult`.
+Extended replies provide the acknowledged account UID, record ID, and local
+lock time for correlation with operation-log records. Short replies return
+empty optional fields; callers must not invent an identity from a nearby
+timestamp. A missing or invalid timestamp does not turn a successful bolt
+operation into a failure.
