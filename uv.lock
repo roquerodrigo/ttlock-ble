@@ -925,7 +925,7 @@ wheels = [
 
 [[package]]
 name = "ttlock-ble"
-version = "0.4.0"
+version = "0.4.1"
 source = { editable = "." }
 default-groups = ["dev", "lint"]
 dependencies = [

@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.4.1](https://github.com/roquerodrigo/ttlock-ble/compare/v0.4.0...v0.4.1) (2026-12-20)
+
+Lock and unlock commands now return the acknowledged record identity, and debug logs no longer expose operation-log passcodes.
+
+### New features
+
+- `unlock()` and `lock()` now return a `LockCommandResult` with the acknowledged UID, record ID and lock time, so commands can be matched to operation-log records; fields are `None` when the lock omits them. ([#144](https://github.com/roquerodrigo/ttlock-ble/pull/144))
+
+### Bug fixes
+
+- Debug logging of the operation log no longer prints decrypted payloads, which could expose passcodes; only the payload length is logged. ([#144](https://github.com/roquerodrigo/ttlock-ble/pull/144))
+
 ## [0.4.0](https://github.com/roquerodrigo/ttlock-ble/compare/v0.3.7...v0.4.0) (2026-12-14)
 
 The cloud client moves to httpx2 and raises CloudConnectionError on connection failures, and all lock CLI commands now print errors as one line.
