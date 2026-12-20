@@ -207,7 +207,7 @@ Everything below is re-exported from the top-level `ttlock_ble` package.
 | Method | Access | Purpose |
 | --- | --- | --- |
 | `connect()` / `disconnect()` | — | Open / close the BLE link (or use `async with`) |
-| `unlock()` / `lock()` | User eKey | Drive the bolt |
+| `unlock()` / `lock()` | User eKey | Drive the bolt; returns the acknowledged operation's UID, record ID and lock time (`LockCommandResult`, each field `None` when the lock's reply omits it or the time is invalid) to match it against the operation log |
 | `query_state()` | User eKey | `(LockState \| None, battery_percent \| None)` |
 | `get_operation_log()` | User eKey | Paginated on-device operation log (`list[LogEntry]`) |
 | `get_lock_time()` | User eKey | Read the lock's clock as a naive `datetime` in the lock's **local** time |
@@ -259,7 +259,7 @@ Everything below is re-exported from the top-level `ttlock_ble` package.
 
 - **Managers:** `PasscodeManager` (`client.passcodes`), `AdminPasscodeManager` (`client.admin_passcode`), `WeeklyScheduleManager` (`client.weekly_schedules`), `CardManager` (`client.cards`), `FingerprintManager` (`client.fingerprints`)
 - **Credential:** `Credential.card(number)`, `Credential.fingerprint(identifier)` or `Credential.of(entry)` names a card or fingerprint for the managers
-- **Models:** `VirtualKey`, `LockVersion`, `SiteInfo`, `CloudApp` (presets in `CLOUD_APPS`), `LockAdvertisement`, `LockEvent`, `LogEntry`, `DeviceInfo`, `DeviceProperties`, `DeviceFeatures`, `AutoLockLimits`, `LockSound`, `FingerprintEntry`, `FingerprintEnrollmentProgress`, `CardEntry`, `PasscodeEntry`, `CyclicSchedule`
+- **Models:** `VirtualKey`, `LockVersion`, `SiteInfo`, `CloudApp` (presets in `CLOUD_APPS`), `LockAdvertisement`, `LockCommandResult`, `LockEvent`, `LogEntry`, `DeviceInfo`, `DeviceProperties`, `DeviceFeatures`, `AutoLockLimits`, `LockSound`, `FingerprintEntry`, `FingerprintEnrollmentProgress`, `CardEntry`, `PasscodeEntry`, `CyclicSchedule`
 - **Validity:** `Validity` is one of `Permanent()`, `Period(start, end)`, `SingleUse(start, end)` or `Weekly(windows, start=None, end=None)`, where each `WeeklyWindow(weekday, start, end)` covers one `Weekday` and the optional bounds limit the windows to a date range. Dates are the lock's **local** time, to the minute, between 2000 and 2099
 - **Enums:** `LockState`, `AutoLockOperate`, `CredentialType`, `KeyboardPwdType`, `LockErrorCode`, `LockFeature`, `LockVolume`, `LogOperate`, `PwdOperateType`, `Weekday`
 - **Exceptions:** `TTLockError` (BLE / protocol), `CloudError` (cloud HTTP). Under `TTLockError`, `LockRejectedError` carries the lock's `error_code` when it refuses a command; credential commands narrow it to `CredentialAlreadyExistsError`, `CredentialNotFoundError` or `StorageFullError`, and raise `UnsupportedFeatureError` before sending anything the lock's feature mask does not advertise. `ReplyTimeoutError` means the lock did not answer in time
@@ -293,13 +293,3 @@ This SDK is built and maintained on personal time, on hardware bought for the pu
 ## License
 
 MIT — see [`LICENSE`](./LICENSE).
-
-
-### Bolt command acknowledgements
-
-`await client.unlock()` and `await client.lock()` return a `LockCommandResult`.
-Extended replies provide the acknowledged account UID, record ID, and local
-lock time for correlation with operation-log records. Short replies return
-empty optional fields; callers must not invent an identity from a nearby
-timestamp. A missing or invalid timestamp does not turn a successful bolt
-operation into a failure.
