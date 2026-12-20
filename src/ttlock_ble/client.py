@@ -201,7 +201,7 @@ class TTLockClient:
         await self._transport.disconnect()
 
     async def unlock(self) -> LockCommandResult:
-        """Unlock the door (status=SUCCESS or raises).
+        """Unlock the door (status=SUCCESS or raises) and return what the lock acknowledged.
 
         Starts the keep-alive window so push events from the lock flow to
         registered listeners for `keep_alive_after_command` seconds.
@@ -213,7 +213,7 @@ class TTLockClient:
         return result
 
     async def lock(self) -> LockCommandResult:
-        """Re-lock the door (keep-alive applies, same as `unlock`)."""
+        """Re-lock the door and return what the lock acknowledged, as `unlock` does."""
         async with self._command_lock:
             ps = await self._check_user_time()
             result = await self._control_lock(cmd.CMD_LOCK, ps, "lock")
