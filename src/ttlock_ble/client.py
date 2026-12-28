@@ -29,7 +29,7 @@ from .credentials import (
     WeeklyScheduleManager,
 )
 from .crypto import aes_decrypt, hex_key_to_bytes
-from .exceptions import TTLockError, UnsupportedFeatureError, rejection_error
+from .exceptions import ReplyTimeoutError, TTLockError, UnsupportedFeatureError, rejection_error
 from .models import (
     AutoLockLimits,
     CardEntry,
@@ -1062,9 +1062,16 @@ class TTLockClient:
         await self._credential_command(cmd.CMD_MANAGE_KEYBOARD_PASSWORD, payload, label)
 
     async def _control_lock(self, opcode: int, ps: int, label: str) -> LockCommandResult:
-        resp = await self._transport.exchange(
-            self._frame(opcode, cmd.payload_unlock(ps, self.key.unlockKey))
-        )
+        payload = cmd.payload_unlock(ps, self.key.unlockKey)
+        try:
+            resp = await self._transport.exchange(self._frame(opcode, payload))
+        except ReplyTimeoutError as exc:
+            # The request carries its record ID; the lock RTC is a separate field.
+            # Preserve the bytes actually sent, never a timestamp-window estimate.
+            exc.command_identity = LockCommandResult(
+                uid=self.key.uid, record_id=int.from_bytes(payload[4:8], "big")
+            )
+            raise
         plain = self._decrypt_response(resp, label)
         self._require_success(plain, label)
         _echo, _status, data = self._parse_response_envelope(plain, label)
