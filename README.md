@@ -74,6 +74,8 @@ async def main() -> None:
         await cloud.login("you@example.com", "your-password")
         # First time from a new machine the server requires a device check:
         #   await cloud.request_login_verification_code("you@example.com")
+        # If that raises SliderCheckError, show a person the puzzle from
+        # get_slider_challenge() and pass their answer as x_width=...
         #   await cloud.validate_new_device("you@example.com", code_from_email)
         keys = await cloud.list_keys()
         for k in keys:
@@ -151,7 +153,9 @@ decode is not proof that it came from a lock.
 
 Installing the package with the `cli` extra (`pip install "ttlock-ble[cli]"`) exposes a
 `ttlock` command (env: `TTLOCK_EMAIL`, `TTLOCK_PASSWORD`,
-optional `TTLOCK_KEY_STORE`, default `~/.ttlock/keys.json`; a `.env` file is honored):
+optional `TTLOCK_KEY_STORE`, default `~/.ttlock/keys.json`; a `.env` file is honored).
+On a new machine `ttlock sync` may ask you to solve TTLock's slider puzzle: open the image
+it writes and type the position of the outlined square, read off the ruler.
 
 | Command | Access | What it does |
 | --- | --- | --- |
@@ -249,7 +253,8 @@ Everything below is re-exported from the top-level `ttlock_ble` package.
 | --- | --- | --- |
 | `TTLockCloud.for_app(app)` | — | Build a client that signs in as one of `CLOUD_APPS` (`CloudApp`) |
 | `discover_site()` | None | Resolve the site for the caller's public IP, and the regional API base URL unless the app pins its own |
-| `request_login_verification_code(email)` | None | Email/SMS a new-device login code |
+| `request_login_verification_code(email, x_width=0)` | None | Email/SMS a new-device login code; raises `SliderCheckError` when the slider puzzle is unsolved |
+| `get_slider_challenge(email)` | None | Fetch the slider puzzle (`SliderChallenge`) for a person to solve; `ruler_svg()` renders it with a pixel ruler |
 | `validate_new_device(email, code)` | None | Register this machine with the code |
 | `login(email, password)` | Cloud account | Authenticate; caches the access token |
 | `list_keys()` | Cloud account | Fetch the account's eKeys as `list[VirtualKey]` — requires a prior `login()` |
@@ -259,10 +264,10 @@ Everything below is re-exported from the top-level `ttlock_ble` package.
 
 - **Managers:** `PasscodeManager` (`client.passcodes`), `AdminPasscodeManager` (`client.admin_passcode`), `WeeklyScheduleManager` (`client.weekly_schedules`), `CardManager` (`client.cards`), `FingerprintManager` (`client.fingerprints`)
 - **Credential:** `Credential.card(number)`, `Credential.fingerprint(identifier)` or `Credential.of(entry)` names a card or fingerprint for the managers
-- **Models:** `VirtualKey`, `LockVersion`, `SiteInfo`, `CloudApp` (presets in `CLOUD_APPS`), `LockAdvertisement`, `LockCommandResult`, `LockEvent`, `LogEntry`, `DeviceInfo`, `DeviceProperties`, `DeviceFeatures`, `AutoLockLimits`, `LockSound`, `FingerprintEntry`, `FingerprintEnrollmentProgress`, `CardEntry`, `PasscodeEntry`, `CyclicSchedule`
+- **Models:** `VirtualKey`, `LockVersion`, `SiteInfo`, `CloudApp` (presets in `CLOUD_APPS`), `LockAdvertisement`, `LockCommandResult`, `LockEvent`, `LogEntry`, `DeviceInfo`, `DeviceProperties`, `DeviceFeatures`, `AutoLockLimits`, `LockSound`, `SliderChallenge`, `FingerprintEntry`, `FingerprintEnrollmentProgress`, `CardEntry`, `PasscodeEntry`, `CyclicSchedule`
 - **Validity:** `Validity` is one of `Permanent()`, `Period(start, end)`, `SingleUse(start, end)` or `Weekly(windows, start=None, end=None)`, where each `WeeklyWindow(weekday, start, end)` covers one `Weekday` and the optional bounds limit the windows to a date range. Dates are the lock's **local** time, to the minute, between 2000 and 2099
 - **Enums:** `LockState`, `AutoLockOperate`, `CredentialType`, `KeyboardPwdType`, `LockErrorCode`, `LockFeature`, `LockVolume`, `LogOperate`, `PwdOperateType`, `Weekday`
-- **Exceptions:** `TTLockError` (BLE / protocol), `CloudError` (cloud HTTP). Under `TTLockError`, `LockRejectedError` carries the lock's `error_code` when it refuses a command; credential commands narrow it to `CredentialAlreadyExistsError`, `CredentialNotFoundError` or `StorageFullError`, and raise `UnsupportedFeatureError` before sending anything the lock's feature mask does not advertise. `ReplyTimeoutError` means the lock did not answer in time
+- **Exceptions:** `TTLockError` (BLE / protocol), `CloudError` (cloud HTTP), with `SliderCheckError` under it. Under `TTLockError`, `LockRejectedError` carries the lock's `error_code` when it refuses a command; credential commands narrow it to `CredentialAlreadyExistsError`, `CredentialNotFoundError` or `StorageFullError`, and raise `UnsupportedFeatureError` before sending anything the lock's feature mask does not advertise. `ReplyTimeoutError` means the lock did not answer in time
 
 `VirtualKey.has_feature(LockFeature.PASSAGE_MODE)` tells whether the lock advertises a
 capability, from the feature value the cloud returns with each eKey — the same bit test the

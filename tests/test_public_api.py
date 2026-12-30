@@ -54,6 +54,8 @@ EXPECTED_EXPORTS = frozenset(
         "LockVolume",
         "LogEntry",
         "LogOperate",
+        "SliderChallenge",
+        "SliderCheckError",
         "PasscodeEntry",
         "PasscodeManager",
         "Period",
