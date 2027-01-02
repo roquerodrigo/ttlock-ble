@@ -15,7 +15,7 @@ import typer
 from dotenv import load_dotenv
 
 from . import commands as cmd
-from ._cloud_helpers import ERR_NEW_DEVICE_LOGIN
+from ._cloud_helpers import ERR_NEW_DEVICE_LOGIN, state_dir
 from .client import TTLockClient
 from .cloud import TTLockCloud
 from .constants import (
@@ -28,7 +28,7 @@ from .constants import (
 )
 from .credentials.card_manager import ENROLL_SAFETY_WINDOW
 from .credentials.fingerprint_manager import DEFAULT_ENROLL_TIMEOUT
-from .exceptions import CloudError, TTLockError
+from .exceptions import CloudError, SliderCheckError, TTLockError
 from .models import (
     CLOUD_APPS,
     AutoLockLimits,
@@ -314,7 +314,7 @@ async def _run_sync(cloud_app: CloudApp, email: str, password: str) -> list[Virt
                     "this device is not registered with TTLock yet — "
                     "requesting a verification code…"
                 )
-                await cloud.request_login_verification_code(email)
+                await _request_code(cloud, email)
                 typer.echo(f"code sent to {email}.\ncheck inbox, then run:\n  ttlock verify <code>")
                 raise typer.Exit(2) from None
             raise
@@ -322,6 +322,32 @@ async def _run_sync(cloud_app: CloudApp, email: str, password: str) -> list[Virt
         keys = await cloud.list_keys()
         typer.echo(f"fetched {len(keys)} key(s)")
         return keys
+
+
+async def _request_code(cloud: TTLockCloud, email: str) -> None:
+    """Send the new-device code, asking the person to solve the slider puzzle if the cloud wants."""
+    try:
+        await cloud.request_login_verification_code(email)
+    except SliderCheckError:
+        pass
+    else:
+        return
+    path = state_dir() / "slider.svg"
+    while True:
+        challenge = await cloud.get_slider_challenge(email)
+        path.write_text(challenge.ruler_svg())
+        typer.echo(f"TTLock asks for a slider puzzle. Open this image:\n  {path}")
+        x_width = typer.prompt(
+            "distance from the left edge of the picture to the left edge of the outlined square",
+            type=int,
+        )
+        try:
+            await cloud.request_login_verification_code(email, x_width=x_width)
+        except SliderCheckError:
+            typer.echo("the answer was not accepted; here is a new puzzle (Ctrl+C to stop)")
+        else:
+            path.unlink()
+            return
 
 
 async def _run_verify(cloud_app: CloudApp, email: str, code: str) -> None:

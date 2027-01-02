@@ -20,12 +20,14 @@ import httpx2
 from ._cloud_helpers import (
     CODE_CHANNEL_DEFAULT,
     CODE_TYPE_NEW_DEVICE_LOGIN,
+    ERR_SLIDER_CHECK_FAILED,
+    SLIDER_TYPE_SEND_CODE,
     load_uniqueid,
     md5_hex,
     sign_request,
 )
-from .exceptions import CloudConnectionError, CloudError
-from .models import CloudCredentials, VirtualKey
+from .exceptions import CloudConnectionError, CloudError, SliderCheckError
+from .models import CloudCredentials, SliderChallenge, VirtualKey
 from .models.cloud_app import DLOCK_XP
 
 if TYPE_CHECKING:
@@ -160,23 +162,43 @@ class TTLockCloud:
         )
         return self.creds
 
+    async def get_slider_challenge(self, account: str) -> SliderChallenge:
+        """POST `/user/getSliderVerifyImg` for the puzzle guarding the code request.
+
+        The server answers this one only at the app's default `version`
+        header; at the 2.3 that `/user/sendValidationCode` takes, it
+        reports an invalid parameter.
+        """
+        body = await self._post(
+            "/user/getSliderVerifyImg",
+            {"account": account, "type": str(SLIDER_TYPE_SEND_CODE)},
+        )
+        try:
+            return SliderChallenge.from_cloud(body)
+        except ValueError as exc:
+            raise CloudError({"message": str(exc)}) from exc
+
     async def request_login_verification_code(
         self,
         account: str,
         *,
         channel: int = CODE_CHANNEL_DEFAULT,
+        x_width: int = 0,
     ) -> Mapping[str, object]:
         """POST `/user/sendValidationCode` to email/SMS a new-device-login code.
 
         Mirrors `VerificationCodeUtil.sendValidationCode(false, account, 4, 0, 1, …)`
         invoked by `TerifyLoginActivity` in the Android app.
+
+        `x_width` is a person's answer to `get_slider_challenge`. Without
+        one the server may refuse with `SliderCheckError`.
         """
         uniqueid = await self._async_uniqueid()
         params = {
             "account": account,
             "uniqueid": uniqueid,
             "codeType": str(CODE_TYPE_NEW_DEVICE_LOGIN),
-            "xWidth": "0",
+            "xWidth": str(x_width),
             "channel": str(channel),
             "language": self.language,
             "siteId": str(self.site_id),
@@ -297,6 +319,8 @@ class TTLockCloud:
                 err_body = {"http_status": resp.status_code, "text": resp.text[:500]}
             raise CloudError(err_body)
         body: dict[str, object] = resp.json()
+        if body.get("errorCode") == ERR_SLIDER_CHECK_FAILED:
+            raise SliderCheckError(body)
         if body.get("errcode") not in (None, 0) or body.get("errorCode") not in (None, 0):
             raise CloudError(body)
         return body

@@ -41,7 +41,7 @@ from ttlock_ble import (
 )
 from ttlock_ble._cloud_helpers import ERR_NEW_DEVICE_LOGIN
 from ttlock_ble.constants import KeyboardPwdType, Weekday
-from ttlock_ble.exceptions import CloudError
+from ttlock_ble.exceptions import CloudError, SliderCheckError
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -124,6 +124,34 @@ class TestSync:
         assert result.exit_code == 2
         assert "verify" in result.output
         fake_cloud.request_login_verification_code.assert_awaited_once()
+
+    def test_sync_new_device_asks_the_person_to_solve_the_puzzle(
+        self, cli_app, monkeypatch, tmp_path
+    ) -> None:
+        cli_module, _ = cli_app
+        monkeypatch.setenv("TTLOCK_KEY_STORE", str(tmp_path / "keys.json"))
+        refusal = SliderCheckError({"errorCode": -3018})
+        fake_cloud = MagicMock()
+        fake_cloud.discover_site = AsyncMock()
+        fake_cloud.login = AsyncMock(side_effect=CloudError({"errorCode": ERR_NEW_DEVICE_LOGIN}))
+        fake_cloud.request_login_verification_code = AsyncMock(side_effect=[refusal, refusal, None])
+        fake_cloud.get_slider_challenge = AsyncMock(
+            return_value=MagicMock(ruler_svg=MagicMock(return_value="<svg/>"))
+        )
+        fake_cloud.__aenter__ = AsyncMock(return_value=fake_cloud)
+        fake_cloud.__aexit__ = AsyncMock(return_value=None)
+        _patch_cloud(monkeypatch, cli_module, fake_cloud)
+
+        result = runner.invoke(cli_module.app, ["sync"], input="100\n486\n")
+        assert result.exit_code == 2, result.output
+        assert "not accepted" in result.output
+        assert "code sent" in result.output
+        answers = [
+            call.kwargs.get("x_width")
+            for call in fake_cloud.request_login_verification_code.await_args_list
+        ]
+        assert answers == [None, 100, 486]
+        assert not (tmp_path / "slider.svg").exists()
 
     def test_sync_other_login_error_propagates(self, cli_app, monkeypatch) -> None:
         cli_module, _ = cli_app

@@ -21,6 +21,7 @@ from .lock_version import LockVersion
 from .log_entry import LogEntry
 from .passcode_entry import PasscodeEntry
 from .site_info import SiteInfo
+from .slider_challenge import SliderChallenge
 from .validity import Period, Permanent, SingleUse, Validity, Weekly, WeeklyWindow
 from .virtual_key import VirtualKey
 
@@ -48,6 +49,7 @@ __all__ = [
     "Permanent",
     "SingleUse",
     "SiteInfo",
+    "SliderChallenge",
     "Validity",
     "VirtualKey",
     "Weekly",

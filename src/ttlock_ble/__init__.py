@@ -6,6 +6,7 @@ Public API:
     CloudApp          — the OEM app identity the cloud client presents (see CLOUD_APPS)
     VirtualKey        — per-(user, lock) credential bundle
     LockVersion       — firmware identifiers used in the V3 frame header
+    SliderChallenge   — the slider puzzle a person solves before a code is sent
     SiteInfo          — regional API endpoints (siteId, country, base URL)
     LockAdvertisement — bolt state + battery decoded from a BLE advertisement
     LockEvent         — push notification surfaced by the BLE client
@@ -40,6 +41,7 @@ Public API:
     FingerprintEnrolledLateError — a finger completed enrollment after the timeout and was removed
     CardAlreadyEnrolledError — the card was already on the lock (enroll restored it, add refused)
     CloudError        — raised by `TTLockCloud` on a non-success HTTP response
+    SliderCheckError  — a `CloudError` raised when the slider puzzle check fails
     CloudConnectionError — a `CloudError` raised when the cloud cannot be reached
 
 IntEnums:
@@ -85,6 +87,7 @@ from .exceptions import (
     LinkLostError,
     LockRejectedError,
     ReplyTimeoutError,
+    SliderCheckError,
     StorageFullError,
     TTLockError,
     UnsupportedFeatureError,
@@ -112,6 +115,7 @@ from .models import (
     Permanent,
     SingleUse,
     SiteInfo,
+    SliderChallenge,
     Validity,
     VirtualKey,
     Weekly,
@@ -167,6 +171,8 @@ __all__ = [
     "ReplyTimeoutError",
     "SingleUse",
     "SiteInfo",
+    "SliderChallenge",
+    "SliderCheckError",
     "StorageFullError",
     "TTLockClient",
     "TTLockCloud",

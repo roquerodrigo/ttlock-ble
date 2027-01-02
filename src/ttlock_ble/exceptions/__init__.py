@@ -14,6 +14,7 @@ from .link_lost import LinkLostError
 from .lock_rejected import LockRejectedError
 from .rejection import rejection_error
 from .reply_timeout import ReplyTimeoutError
+from .slider_check import SliderCheckError
 from .storage_full import StorageFullError
 from .ttlock import TTLockError
 from .unsupported_feature import UnsupportedFeatureError
@@ -30,6 +31,7 @@ __all__ = [
     "LinkLostError",
     "LockRejectedError",
     "ReplyTimeoutError",
+    "SliderCheckError",
     "StorageFullError",
     "TTLockError",
     "UnsupportedFeatureError",
