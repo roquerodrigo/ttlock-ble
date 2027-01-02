@@ -2047,3 +2047,47 @@ def _card_entry_plain(*, position: int, card_id: bytes, start: bytes, end: bytes
 # card: SUCCESS, data = `55 01 ff ff`. The same marker shape at index 0
 # (zero enrolled cards) is also confirmed on hardware.
 _CARD_END_OF_LIST = bytes([cmd.CMD_MANAGE_IC_CARD, cmd.RESPONSE_SUCCESS, 0x55, 0x01, 0xFF, 0xFF])
+
+
+@pytest.mark.parametrize("action", ["unlock", "lock"])
+@pytest.mark.parametrize("error_type", [LinkLostError, ReplyTimeoutError])
+async def test_lost_control_reply_preserves_exact_wire_identity(action, error_type):
+    from ttlock_ble.models import LockCommandResult
+
+    key = make_virtual_key()
+    client = TTLockClient(key, keep_alive_after_command=0)
+    client._check_user_time = AsyncMock(return_value=123)
+    failure = error_type("reply lost")
+    client._transport.exchange = AsyncMock(side_effect=failure)
+    with pytest.raises(error_type) as caught:
+        await getattr(client, action)()
+    frame = client._transport.exchange.call_args.args[0]
+    payload = aes_decrypt(frame.data, hex_key_to_bytes(key.aesKeyStr))
+    assert caught.value.command_identity == LockCommandResult(
+        uid=key.uid, record_id=int.from_bytes(payload[4:8], "big")
+    )
+    client._transport.exchange.assert_awaited_once()
+
+
+async def test_handshake_failure_has_no_control_identity():
+    client = TTLockClient(make_virtual_key(), keep_alive_after_command=0)
+    failure = LinkLostError("handshake lost")
+    client._check_user_time = AsyncMock(side_effect=failure)
+    client._transport.exchange = AsyncMock()
+    with pytest.raises(LinkLostError) as caught:
+        await client.unlock()
+    assert caught.value.command_identity is None
+    client._transport.exchange.assert_not_awaited()
+
+
+async def test_rejected_control_reply_carries_no_unconfirmed_identity():
+    key = make_virtual_key()
+    client = TTLockClient(key, keep_alive_after_command=0)
+    client._check_user_time = AsyncMock(return_value=123)
+    client._transport.exchange = AsyncMock(
+        return_value=_resp_frame(key, cmd.CMD_UNLOCK, bytes([cmd.CMD_UNLOCK, 0]))
+    )
+    with pytest.raises(TTLockError) as caught:
+        await client.unlock()
+    assert caught.value.command_identity is None
+    client._transport.exchange.assert_awaited_once()
